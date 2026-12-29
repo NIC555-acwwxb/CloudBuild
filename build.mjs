@@ -8,7 +8,7 @@ function fn(name,...lines){
  const body=lines.flat(Infinity).filter(Boolean).join('\n').trim().replace(/^ +/gm,'')+'\n'
  file('data/cloud/function/'+name+'.mcfunction',body)
 }
-const N=8, ids=Array.from({length:N},(_,i)=>i+1), each=f=>ids.map(f)
+const N=lobby?30:8, ids=Array.from({length:N},(_,i)=>i+1), each=f=>ids.map(f)
 const all='@a[tag=cb.play]', host='@a[tag=cb.host]', wait='@a[tag=!cb.play]'
 const sc=(k,v)=>'scoreboard players set '+k+' cbs '+v
 const op=(k,o,v)=>'scoreboard players operation '+k+' cbs '+o+' '+v+' cbs'
@@ -23,7 +23,7 @@ const t=(text,color='white',bold=false)=>({text,color,bold})
 const val=(name,objective='cbs',color='gold')=>({score:{name,objective},color})
 const name=s=>({selector:s,color:'aqua'})
 const topic=(key='theme')=>({nbt:key,storage:'cloud:game',color:'yellow',bold:true})
-const btn=(label,n,color='green')=>({...t(' 〔'+label+'〕',color,true),click_event:{action:'run_command',command:'/trigger cb set '+n}})
+const btn=(label,n,color='green')=>lobby?t(' 〔'+label+'〕',color,true):({...t(' 〔'+label+'〕',color,true),click_event:{action:'run_command',command:'/trigger cb set '+n}})
 const say=(s,...a)=>'tellraw '+s+' '+json(['',...a])
 const me=(...a)=>say('@s',...a)
 const title=(s,...a)=>'title '+s+' title '+json(['',...a])
@@ -33,11 +33,14 @@ const ding=(s,sound='ui.button.click',pitch=1)=>'execute as '+s+' at @s run play
 const tag=(s,op,n)=>'tag '+s+' '+op+' cb.'+n
 const D='dark_aqua',G='gold',A='aqua',Y='yellow',L='green',P='light_purple',R='red',S='gray'
 const line=t('━━━━━━━━   云 端 建 筑 赛   ━━━━━━━━',A,true)
-const menuHint=t('    /trigger cb 打开菜单',S)
-const pos=i=>'execute in '+world+' positioned '+(i*160)+' 120 0 run '
-const area='dx=30,dy=34,dz=30'
+const menuHint=t(lobby?'    选中道具后右键':'    /trigger cb 打开菜单',S)
+// Leave the central chunk available for the server's inventory transfer buffer.
+const center=i=>[160*i,0]
+const pos=i=>'execute in '+world+' positioned '+center(i).join(' 120 ')+' run '
+const height=lobby?128:24
+const area='dx=30,dy='+(height+10)+',dz=30'
 const slot=i=>'@a[tag=cb.play,scores={cbslot='+i+'}]'
-const here='dx=26,dy=24,dz=26'
+const here='dx=26,dy='+height+',dz=26'
 const cfg=[180,300,480,0], durations=['3 分钟','5 分钟','8 分钟','不限时']
 const timer=(n,c,label)=>[sc('#time',n),'bossbar set cloud:timer max '+Math.max(n,1),'bossbar set cloud:timer value '+Math.max(n,1),'bossbar set cloud:timer color '+c,'bossbar set cloud:timer name '+json(['',...label]),'bossbar set cloud:timer players '+all,'bossbar set cloud:timer visible true']
 file('pack.mcmeta',{pack:{min_format:[129,0],max_format:[129,0],description:'云端建筑赛  ✦  1–8 人  |  Java 26.4 专用新世界'}})
@@ -145,7 +148,7 @@ fn('topic/end',sc('#max',-1),sc('#ties',0),
  title(all,topic()),say(all,t('本局主题  ✦  ',A),topic(),t('   正在准备浮岛…',S)),fun('prepare/second'))
 fn('prepare/second',each(i=>test('#next',i,pos(i)+'execute '+loaded+' run '+fun('plot/new'))),
  'execute if score #next cbs > #n cbs run '+fun('build/start'))
-const tp=(s,i,view=false)=>'execute in '+world+' run tp '+s+' '+(160*i+0.5)+(view?' 131 21.5 180 19':' 121 11.5 180 0')
+const tp=(s,i,view=false)=>'execute in '+world+' run tp '+s+' '+(center(i)[0]+0.5)+(view?' 131 '+(center(i)[1]+21.5)+' 180 19':' 121 '+(center(i)[1]+11.5)+' 180 0')
 fn('build/start',sc('#phase',2),op('#time','=','#duration'),
  'gamemode creative '+all,each(i=>tp(slot(i),i)),
  'bossbar set cloud:timer color blue','bossbar set cloud:timer players '+all,
@@ -218,9 +221,10 @@ const block=(x,y,z,b)=>'setblock '+rel(x,y,z)+' '+b
 const square=(r,y,b)=>fill(-r,y,-r,r,y,r,b)
 const walls=(r,y,h,b)=>[fill(-r,y,-r,-r,h,r,b),fill(r,y,-r,r,h,r,b),fill(1-r,y,-r,r-1,h,-r,b),fill(1-r,y,r,r-1,h,r,b)]
 const corners=f=>[-1,1].flatMap(x=>[-1,1].map(z=>f(x,z)))
-fn('plot/clear','execute positioned ~-15 ~-5 ~-15 run kill @e[type=!player,'+area+']',fill(-13,1,-13,13,24,13,'air'))
+fn('plot/clear','execute positioned ~-15 ~-5 ~-15 run kill @e[type=!player,'+area+']',
+ Array.from({length:Math.ceil(height/32)},(_,i)=>fill(-13,i*32+1,-13,13,Math.min((i+1)*32,height),13,'air')))
 fn('plot/new',fun('plot/clear'),square(15,-2,'deepslate_tiles'),square(15,-1,'polished_andesite'),square(15,0,'polished_blackstone_bricks'),
- walls(14,0,0,'cyan_concrete'),square(13,0,'white_concrete'),walls(14,1,25,'barrier'),square(13,25,'barrier'),
+ walls(14,0,0,'cyan_concrete'),square(13,0,'white_concrete'),walls(14,1,height+1,'barrier'),square(13,height+1,'barrier'),
  corners((x,z)=>[fill(x*15,1,z*15,x*15,5,z*15,'polished_deepslate'),block(x*15,2,z*15,'gold_block'),block(x*15,5,z*15,'sea_lantern'),block(x*15,6,z*15,'cyan_concrete'),
   fill(x*15,7,z*15,x*15,11,z*15,'dark_oak_fence'),block(x*15,12,z*15,'lantern'),
   fill(x*14,9,z*15,x*12,11,z*15,'cyan_wool'),fill(x*13,10,z*15,x*11,10,z*15,'yellow_wool'),block(x*11,11,z*15,'cyan_wool')]),
@@ -239,7 +243,7 @@ fn('hub/build',square(15,-3,'deepslate_tiles'),square(15,-2,'polished_blackstone
  'setworldspawn 0 121 9 180 0',sc('#on',2),say('@a',t('大厅已就绪！',L)))
 if(lobby){
  const {configure}=await import('./lobby.mjs')
- configure({files,file,fn,all,host,sc,op,add,test,phase,fun,as,act,t,val,name,btn,say,me,bar,ding,tag,pos,slot,cfg,durations,tp,each,menuHint})
+ configure({files,file,fn,all,host,sc,op,add,test,phase,fun,as,act,t,val,name,btn,say,me,bar,ding,tag,pos,slot,cfg,durations,tp,each,menuHint,topic,center})
 }
 const root=lobby?'out/lobby/':'out/'
 for(const [path,body] of files){

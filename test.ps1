@@ -26,6 +26,6 @@ Push-Location $lab
 try {
  javac -encoding UTF-8 -d . "$root/Verify.java" "$root/LobbyTest.java"
  if($LASTEXITCODE){throw 'compile error'}
- java -Xmx1600m -XX:ActiveProcessorCount=5 --enable-native-access=ALL-UNNAMED Verify $Mode
+ java -Xmx3g -XX:ActiveProcessorCount=5 --enable-native-access=ALL-UNNAMED Verify $Mode
  if($LASTEXITCODE){throw 'check failed'}
 } finally { Pop-Location }

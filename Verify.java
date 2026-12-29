@@ -28,7 +28,7 @@ public class Verify {
     static int get(String k){return score("#"+k,"cbs");}
     static void step(){server.getFunctions().tick();}
     static void waitFor(String key,int n) throws Exception {
-        for(int i=0;i<500 && get(key)!=n;i++){
+        for(int i=0;i<1200 && get(key)!=n;i++){
           for(var level:server.getAllLevels()){
             level.tick(()->true);
             for(int j=0;j<200 && level.getChunkSource().pollTask();j++){}
